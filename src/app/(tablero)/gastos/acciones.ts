@@ -54,6 +54,10 @@ export async function borrarFacturaTelefono(datos: FormData) {
   const supabase = await clienteServidor();
   const { data } = await supabase.auth.getClaims();
   if (!esDelEquipo((data?.claims?.email as string | undefined) ?? '')) return;
-  await supabase.rpc('borrar_factura_telefono', { p_id: String(datos.get('id') ?? '') });
+  const id = String(datos.get('id') ?? '');
+  const { data: fila } = await supabase.from('proveedor_factura').select('archivo').eq('id', id).maybeSingle();
+  const { error } = await supabase.rpc('borrar_factura_telefono', { p_id: id });
+  // El archivo también se borra (el equipo solo puede borrar en la carpeta telefonos/ del bucket).
+  if (!error && fila?.archivo?.startsWith('telefonos/')) await supabase.storage.from('facturas').remove([fila.archivo]);
   revalidatePath('/gastos');
 }

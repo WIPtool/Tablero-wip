@@ -27,7 +27,7 @@ begin
 end $$;
 revoke all on function subir_factura_telefono(text, text, text, date, text, text, numeric, text, text) from anon;
 
--- Borra una factura subida a mano (solo de las líneas de teléfono; el archivo queda en el bucket).
+-- Borra una factura subida a mano (solo de las líneas de teléfono; el archivo lo borra la acción del tablero, 040).
 create or replace function borrar_factura_telefono(p_id text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
