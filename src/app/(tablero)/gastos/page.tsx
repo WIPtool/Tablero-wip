@@ -30,6 +30,22 @@ const PROVEEDORES: Proveedor[] = [
     fuente: 'Suscripción de claude.ai de Johan (cuenta jjohanvalencia112@gmail.com): plan Pro mensual, se renueva el 13 de cada mes. La factura anterior se trajo una vez de la facturación de claude.ai; las nuevas se leen cada día a las 6:30 a. m. de los recibos de Anthropic que su correo reenvía a misha@wiptool.com.' },
   { id: 'claude-luis', grupo: 'Claude', titulo: 'Claude Luis', pagar: 'https://claude.ai/settings/billing', pagarTexto: 'Facturación en Claude',
     fuente: 'Suscripción de claude.ai de Luis (cuenta luis.fernando.varela.navarro@gmail.com): plan Pro mensual, se renueva el 8 de cada mes. Las facturas anteriores se trajeron una vez de la facturación de claude.ai; las nuevas se leen cada día a las 6:30 a. m. de los recibos de Anthropic que su correo reenvía a misha@wiptool.com.' },
+  // Teléfonos: las líneas celulares de la empresa. Los operadores no mandan las facturas al correo; se suben a mano en cada
+  // pestaña (FormularioFacturaTelefono). La primera sub-pestaña, Líneas, es el resumen con el plan de cada una.
+  { id: 'telefonos', grupo: 'Teléfonos', titulo: 'Líneas', resumen: true },
+  ...([
+    ['3157248744', 'Misha', 'Pospago', 'Tigo'],
+    ['3004385542', 'Jessica', 'Pospago'],
+    ['3005124111', 'Ventas WIP', 'Pospago'],
+    ['3018245834', 'Notificaciones WIP', 'Prepago'],
+  ] as const).map(([numero, nombre, plan, operador]: readonly [string, string, 'Pospago' | 'Prepago', string?]): Proveedor => ({
+    id: `telefono-${numero}`, grupo: 'Teléfonos', titulo: nombre, linea: { numero, nombre, plan, operador },
+    palabras: plan === 'Prepago'
+      ? { cobro: 'recarga', cobros: 'recargas', numero: 'Referencia', recibo: 'Comprobante', ultimo: 'Última recarga', tabla: 'Recargas' }
+      : { cobro: 'factura', cobros: 'facturas', numero: 'Número', recibo: 'Factura', ultimo: 'Última factura', tabla: 'Facturas' },
+    fuente: `Línea ${plan.toLowerCase()} ${numero.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3')} (${nombre})${operador ? `, de ${operador}` : ''}. ` +
+      (plan === 'Prepago' ? 'Las recargas se suben a mano con su comprobante.' : 'El operador no manda la factura al correo: se sube a mano cada mes con su PDF.'),
+  })),
 ];
 
 export default async function PaginaGastos({ searchParams }: { searchParams: Promise<ParametrosBusqueda> }) {

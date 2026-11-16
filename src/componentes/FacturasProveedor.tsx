@@ -6,7 +6,8 @@ import { clienteServidor } from '@/lib/supabase/servidor';
 import { MODO_EJEMPLO } from '@/lib/config';
 import { buscarPagina } from '@/lib/paginas';
 import { hoyBogota } from '@/lib/rango';
-import { marcarEstadoFactura } from '@/app/(tablero)/gastos/acciones';
+import { marcarEstadoFactura, borrarFacturaTelefono } from '@/app/(tablero)/gastos/acciones';
+import { FormularioFacturaTelefono } from '@/componentes/FormularioFacturaTelefono';
 
 // Facturas y cobros de proveedores con el mismo formato en Operaciones › Gastos y Marketing › Inversión, con la función
 // tablero_gastos y la tabla proveedor_factura. La primera pestaña es el Total de todos los proveedores de la página en una
@@ -22,6 +23,9 @@ export interface Proveedor {
   // Palabras de la pestaña: cobro/cobros, columna del número, botón del recibo, cifra principal y título de la tabla.
   // «enlace»: texto del botón del recibo en la consola (si no se da, se usa «recibo»).
   palabras?: { cobro: string; cobros: string; numero: string; recibo: string; ultimo?: string; tabla?: string; enlace?: string };
+  // Línea celular (grupo Teléfonos): sus facturas o recargas se suben a mano desde la pestaña.
+  linea?: { numero: string; nombre: string; plan: 'Pospago' | 'Prepago'; operador?: string };
+  resumen?: boolean;        // pestaña de resumen del grupo (Líneas): no tiene facturas propias ni suma en el Total
 }
 type Palabras = NonNullable<Proveedor['palabras']>;
 const PALABRAS: Palabras = { cobro: 'factura', cobros: 'facturas', numero: 'Número', recibo: 'Recibo', ultimo: 'Última factura', tabla: 'Facturas' };
@@ -108,7 +112,8 @@ export function PaginaProveedores({ paginaId, proveedores, prov: elegido, moneda
       </div>
       {!prov ? <Total paginaId={paginaId} proveedores={proveedores} moneda={monedaTotal} />
         : prov.proximo ? <Aviso>Las facturas de {prov.titulo} se agregan en la siguiente etapa.</Aviso>
-          : <Facturas prov={prov} />}
+          : prov.resumen ? <Lineas paginaId={paginaId} lineas={proveedores.filter((p) => p.grupo === prov.grupo && p.linea)} />
+            : <Facturas prov={prov} />}
     </>
   );
 }
@@ -170,6 +175,11 @@ async function Facturas({ prov }: { prov: Proveedor }) {
       <Cifras items={cifras} />
       {prov.fuente && <Aviso>{prov.fuente}</Aviso>}
       <Rejilla>
+        {prov.linea && (
+          <Tarjeta titulo={`Subir ${p.cobro}`} nota="PDF o foto, hasta 10 MB">
+            <FormularioFacturaTelefono linea={prov.linea.numero} nombre={prov.linea.nombre} prepago={prov.linea.plan === 'Prepago'} />
+          </Tarjeta>
+        )}
         <PorMes porMes={porMes} moneda={moneda} />
         <Tarjeta titulo={p.tabla ?? mayuscula(p.cobros)} nota={`${facturas.length} ${facturas.length === 1 ? p.cobro : p.cobros}`} col={8}>
           <TablaFacturas filas={filas} enlaces={enlaces} numero={p.numero} vacio={`Aún no hay ${p.cobros}.`} />
@@ -194,7 +204,7 @@ async function aPesos(filas: Fila[]) {
 
 // Todos los proveedores de la página: cifras, total por mes y por proveedor en una sola moneda, y las facturas de 12 meses.
 async function Total({ paginaId, proveedores, moneda }: { paginaId: string; proveedores: Proveedor[]; moneda: 'USD' | 'COP' }) {
-  const activos = proveedores.filter((p) => !p.proximo);
+  const activos = proveedores.filter((p) => !p.proximo && !p.resumen);
   const datos = await Promise.all(activos.map((p) => pedir<Gastos>('tablero_gastos', { p_proveedor: p.id })));
   const hoy = hoyBogota();
   const hace12 = restarDias(hoy, 365);
@@ -398,11 +408,17 @@ function TablaFacturas({ filas, enlaces, numero, vacio, conProveedor }: {
                     {url ? (
                       <>
                         <a className={boton} href={url} target="_blank" rel="noopener noreferrer">Ver</a>
-                        <a className={boton} href={`${url}&download=${encodeURIComponent(nombre + '.pdf')}`}>Descargar</a>
+                        <a className={boton} href={`${url}&download=${encodeURIComponent(nombre + (f.archivo.match(/\.\w+$/)?.[0] ?? '.pdf'))}`}>Descargar</a>
                       </>
                     ) : recibo ? <a className={boton} href={recibo} target="_blank" rel="noopener noreferrer">{p.enlace ?? p.recibo}</a>
                       : <span className="text-tenue">PDF pendiente</span>}
                     {urlCsv && <a className={boton} href={`${urlCsv}&download=${encodeURIComponent(nombre + '.csv')}`}>Detalle CSV</a>}
+                    {prov.linea && (
+                      <form action={borrarFacturaTelefono}>
+                        <input type="hidden" name="id" value={f.id} />
+                        <button type="submit" className={boton} title="Borrar esta factura del tablero">Borrar</button>
+                      </form>
+                    )}
                     {f.correo_url && f.correo_url !== recibo && (
                       <a className={boton} href={f.correo_url} target="_blank" rel="noopener noreferrer">{prov.enlaceTexto ?? 'Correo'}</a>
                     )}
@@ -491,5 +507,66 @@ function Movimientos({ movimientos }: { movimientos: MovimientoProveedor[] }) {
         </table>
       </div>
     </Tarjeta>
+  );
+}
+
+const formatoLinea = (n: string) => n.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
+
+// Grupo Teléfonos › Líneas: todas las líneas con su plan (pospago o prepago), la última factura o recarga y lo de 12 meses.
+async function Lineas({ paginaId, lineas }: { paginaId: string; lineas: Proveedor[] }) {
+  const datos = await Promise.all(lineas.map((p) => pedir<Gastos>('tablero_gastos', { p_proveedor: p.id })));
+  const hace12 = restarDias(hoyBogota(), 365);
+  const filas = lineas.map((prov, i) => {
+    const facturas = estadosDePago(datos[i], prov).filter(suma);
+    const de12 = facturas.filter((f) => f.fecha > hace12);
+    return { prov, ultima: facturas[0], total12: de12.reduce((t, f) => t + Number(f.monto ?? 0), 0), cobros12: de12.length,
+      sinPagar: facturas.filter((f) => f.estado === 'SIN_PAGAR').length };
+  });
+  const total12 = filas.reduce((t, x) => t + x.total12, 0);
+  const cifras: Cifra[] = [
+    { etiqueta: 'Total en 12 meses', valor: total12, formato: (v) => dinero(v, 'COP'), principal: true, nota: `${lineas.length} líneas` },
+    { etiqueta: 'Promedio por mes (12 meses)', valor: total12 / 12, formato: (v) => dinero(v, 'COP') },
+    { etiqueta: 'Pospago', valor: lineas.filter((p) => p.linea?.plan === 'Pospago').length, nota: 'Factura mensual' },
+    { etiqueta: 'Prepago', valor: lineas.filter((p) => p.linea?.plan === 'Prepago').length, nota: 'Recargas' },
+  ];
+  return (
+    <>
+      <Cifras items={cifras} />
+      <Aviso>
+        Las líneas celulares de la empresa. Los operadores no mandan las facturas al correo: se suben a mano en la pestaña de cada
+        línea (PDF o foto de la factura o de la recarga), con su valor en pesos y si ya está pagada.
+      </Aviso>
+      <Tarjeta titulo="Líneas">
+        <div className="-mx-1 overflow-x-auto">
+          <table className="w-full border-collapse text-[13px]">
+            <thead>
+              <tr>
+                <th className={th}>Línea</th><th className={th}>Nombre</th><th className={th}>Plan</th><th className={th}>Operador</th>
+                <th className={th}>Última factura o recarga</th><th className={`${th} text-right`}>Valor</th>
+                <th className={`${th} text-right`}>Total 12 meses</th><th className={th}>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(({ prov, ultima, total12: t, cobros12, sinPagar }) => (
+                <tr key={prov.id} className="border-b border-reja last:border-0">
+                  <td className={`${td} whitespace-nowrap tabular-nums`}><Link href={`/${paginaId}?prov=${prov.id}`}>{formatoLinea(prov.linea!.numero)}</Link></td>
+                  <td className={td}>{prov.linea!.nombre}</td>
+                  <td className={td}>
+                    <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[12px] ${prov.linea!.plan === 'Pospago' ? 'border-navy/40 text-navy dark:border-lima/50 dark:text-lima' : 'border-linea text-suave'}`}>
+                      {prov.linea!.plan}
+                    </span>
+                  </td>
+                  <td className={`${td} text-suave`}>{prov.linea!.operador ?? '—'}</td>
+                  <td className={`${td} whitespace-nowrap`}>{ultima ? fechaLarga(ultima.fecha) : <span className="text-tenue">Sin facturas todavía</span>}</td>
+                  <td className={`${td} whitespace-nowrap text-right tabular-nums`}>{ultima ? dinero(ultima.monto, ultima.moneda) : '—'}</td>
+                  <td className={`${td} whitespace-nowrap text-right tabular-nums`}>{t ? dinero(t, 'COP') : '—'}{cobros12 ? <span className="text-suave"> · {cobros12}</span> : null}</td>
+                  <td className={td}>{sinPagar ? <span className="whitespace-nowrap rounded-full border border-malo/50 px-2 py-0.5 text-[12px] text-malo">{sinPagar} sin pagar</span> : <span className="text-tenue">Al día</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Tarjeta>
+    </>
   );
 }

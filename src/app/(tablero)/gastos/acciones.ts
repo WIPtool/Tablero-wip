@@ -20,3 +20,40 @@ export async function marcarEstadoFactura(datos: FormData) {
   revalidatePath('/gastos');
   revalidatePath('/inversion');
 }
+
+// Teléfonos: guarda la factura o recarga que FormularioFacturaTelefono ya subió al bucket (ruta) con la función
+// subir_factura_telefono, que revisa que la persona sea del equipo y que el archivo esté en la carpeta de la línea.
+// El valor acepta "85.000", "85000" o "85.000,50".
+const pesos = (v: string) => {
+  const x = v.replace(/[\s$]/g, '');
+  if (x.includes(',')) return Number(x.replace(/\./g, '').replace(',', '.'));
+  return Number(x.replace(/\./g, ''));
+};
+
+export async function guardarFacturaTelefono(datos: FormData): Promise<{ ok: boolean; mensaje: string }> {
+  if (MODO_EJEMPLO) return { ok: true, mensaje: 'Modo de ejemplo: no se guardó nada.' };
+  const supabase = await clienteServidor();
+  const { data } = await supabase.auth.getClaims();
+  if (!esDelEquipo((data?.claims?.email as string | undefined) ?? '')) return { ok: false, mensaje: 'Solo el equipo puede subir facturas.' };
+  const campo = (c: string) => String(datos.get(c) ?? '').trim();
+  const valor = pesos(campo('valor'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(campo('fecha'))) return { ok: false, mensaje: 'Falta la fecha.' };
+  if (!(valor > 0)) return { ok: false, mensaje: 'El valor no es válido.' };
+  const { error } = await supabase.rpc('subir_factura_telefono', {
+    p_id: campo('id'), p_linea: campo('linea'), p_nombre: campo('nombre'), p_fecha: campo('fecha'),
+    p_periodo: /^\d{4}-\d{2}$/.test(campo('periodo')) ? campo('periodo') : '', p_numero: campo('numero'), p_monto: valor,
+    p_estado: campo('estado') === 'SIN_PAGAR' ? 'SIN_PAGAR' : 'PAID', p_archivo: campo('ruta'),
+  });
+  if (error) return { ok: false, mensaje: 'No se pudo guardar: ' + error.message };
+  revalidatePath('/gastos');
+  return { ok: true, mensaje: 'Guardada.' };
+}
+
+export async function borrarFacturaTelefono(datos: FormData) {
+  if (MODO_EJEMPLO) return;
+  const supabase = await clienteServidor();
+  const { data } = await supabase.auth.getClaims();
+  if (!esDelEquipo((data?.claims?.email as string | undefined) ?? '')) return;
+  await supabase.rpc('borrar_factura_telefono', { p_id: String(datos.get('id') ?? '') });
+  revalidatePath('/gastos');
+}
