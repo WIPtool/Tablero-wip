@@ -35,9 +35,9 @@ const PROVEEDORES: Proveedor[] = [
   { id: 'telefonos', grupo: 'Teléfonos', titulo: 'Líneas', resumen: true },
   ...([
     ['3157248744', 'Misha', 'Pospago', 'Tigo'],
-    ['3004385542', 'Jessica', 'Pospago'],
-    ['3005124111', 'Ventas WIP', 'Pospago'],
-    ['3018245834', 'Notificaciones WIP', 'Prepago'],
+    ['3004385542', 'Jessica', 'Pospago', 'Tigo'],
+    ['3005124111', 'Ventas WIP', 'Pospago', 'Tigo'],
+    ['3018245834', 'Notificaciones WIP', 'Prepago', 'Tigo'],
   ] as const).map(([numero, nombre, plan, operador]: readonly [string, string, 'Pospago' | 'Prepago', string?]): Proveedor => ({
     id: `telefono-${numero}`, grupo: 'Teléfonos', titulo: nombre, linea: { numero, nombre, plan, operador },
     palabras: plan === 'Prepago'
