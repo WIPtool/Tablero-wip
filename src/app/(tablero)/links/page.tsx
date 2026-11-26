@@ -7,10 +7,12 @@ import { buscarPagina } from '@/lib/paginas';
 
 export const metadata: Metadata = { title: 'Links de interés' };
 
-// Links de interés: pestañas Accionadores (?ver=accionadores, la de entrada) y Propuestas (?ver=propuestas).
+// Links de interés: pestañas Accionadores (?ver=accionadores, la de entrada), Propuestas (?ver=propuestas) y
+// Proyectos (?ver=proyectos).
 const PESTANAS = [
   { id: 'accionadores', titulo: 'Accionadores' },
   { id: 'propuestas', titulo: 'Propuestas' },
+  { id: 'proyectos', titulo: 'Proyectos' },
 ] as const;
 
 export default async function PaginaLinks({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
@@ -30,7 +32,7 @@ export default async function PaginaLinks({ searchParams }: { searchParams: Prom
           </Link>
         ))}
       </nav>
-      {activa === 'propuestas' ? <ListaPropuestas /> : <ListaAccionadores />}
+      {activa === 'propuestas' ? <ListaPropuestas /> : activa === 'proyectos' ? <ListaPropuestas modo="proyectos" /> : <ListaAccionadores />}
     </>
   );
 }
