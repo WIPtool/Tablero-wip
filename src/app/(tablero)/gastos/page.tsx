@@ -16,6 +16,10 @@ export const metadata: Metadata = { title: 'Gastos' };
 const PROVEEDORES: Proveedor[] = [
   { id: 'google-workspace', titulo: 'Google Workspace', pagar: 'https://admin.google.com/ac/billing/accounts', pagarTexto: 'Pagar en Google', pagos: true,
     fuente: 'Datos de los correos de cobro de Google que llegan a misha@wiptool.com; se revisan cada día a las 6:30 a. m. El total de cada factura se lee del PDF. El cobro es automático a la tarjeta registrada.' },
+  { id: 'google-cloud', titulo: 'Google Cloud', pagar: 'https://console.cloud.google.com/billing/01FADD-38E096-4EF7A3/payment?authuser=1&organizationId=458414275418',
+    pagarTexto: 'Pagar en Google Cloud', pagos: true, enlaceTexto: 'Ver en la consola',
+    palabras: { cobro: 'resumen', cobros: 'resúmenes', numero: 'Documento', recibo: 'Resumen', ultimo: 'Último resumen', tabla: 'Resúmenes mensuales' },
+    fuente: 'Cuenta de facturación 01FADD-38E096-4EF7A3 (organización wiptool.com). Google Cloud no manda las facturas por correo: cada mes deja un resumen con su PDF en la consola (el 5.º día hábil), que se trae de ahí el día 8 de cada mes. Solo se listan los meses con cobro: los demás salieron en US$0. Los pagos y cobros rechazados salen de los avisos de Google a misha@wiptool.com, revisados cada día a las 6:30 a. m.' },
   { id: 'aws', titulo: 'AWS', pagar: 'https://us-east-1.console.aws.amazon.com/billing/home#/paymentsdashboard', pagarTexto: 'Pagar en AWS', pagos: true,
     fuente: 'Facturas de la cuenta de AWS 329792044951, leídas con la API de facturación de AWS cada día a las 7 a. m. Cada factura es el consumo del mes anterior y se cobra a la tarjeta registrada el día que se emite. AWS no informa los pagos por API: salen de sus avisos a info@aplicando.co (pago recibido o cobro fallido), revisados a las 6:30 a. m. Una factura está pagada si después hubo un pago y sin pagar si después solo hubo cobros fallidos; el cobro automático que sale bien no avisa.' },
   { id: 'mongodb', titulo: 'MongoDB Atlas', pagar: 'https://cloud.mongodb.com/v2#/org/62f2bbc72834d50bd9515f12/billing/overview', pagarTexto: 'Pagar en Atlas', pagos: true, enlaceTexto: 'Ver en Atlas',
