@@ -7,6 +7,8 @@
 // pestaña ('claude-misha'…); las compras de créditos de la API a misha@wiptool.com, a Claude Platform ('claude-platform').
 // Y los avisos de cobro de AWS (no-reply@amazonaws.com a info@aplicando.co, que llegan a este buzón): pagos recibidos y cobros
 // fallidos (proveedor_movimiento, 'aws'); con ellos el tablero deduce qué facturas de AWS están pagadas.
+// Y los avisos de pago de Google Cloud (payments-noreply@google.com, "Google Cloud Platform & APIs: Se recibió el pago / Se
+// rechazó el pago"), como pagos y cobros rechazados de 'google-cloud'.
 // Corre cada día a las 6:30 a. m. (últimos 60 días); el disparador manual carga todo el histórico.
 // Uso: node n8n/armar-f21.cjs   (después se importa en n8n.wiptool.com)
 const fs = require('fs');
@@ -16,7 +18,7 @@ const CRED_GOOGLE = { id: 'jnLeMVYFho7CTP6Q', name: 'Google account' };
 const CRED_SUPABASE = { id: 'LWRuov5D7s6ILPbQ', name: 'Supabase (tablero)' };
 const SUPABASE = 'https://tlpnkcroqenudzgiqzum.supabase.co';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
-const CONSULTA = '((from:payments-noreply@google.com subject:"Google Workspace") OR (from:mail.anthropic.com subject:receipt) OR '
+const CONSULTA = '((from:payments-noreply@google.com (subject:"Google Workspace" OR subject:"Google Cloud Platform")) OR (from:mail.anthropic.com subject:receipt) OR '
   + '(from:no-reply@amazonaws.com (subject:"Gracias por el pago" OR subject:"Intento de pago exitoso" OR subject:"pendientes de pago" OR '
   + 'subject:"riesgo de suspensión" OR subject:"restringido por impago" OR subject:"Payment Failure" OR subject:"Thank you for your payment")))';
 
@@ -90,16 +92,20 @@ for (const it of $input.all()) {
     }
     continue;
   }
-  const base = { id: m.id, proveedor: 'google-workspace', cuenta, fecha, correo_url, asunto };
+  // Google Cloud (cuenta de facturación 01FADD-…): solo avisa pagos recibidos y cobros rechazados; los resúmenes mensuales
+  // con su PDF no llegan por correo (están en la consola) y se cargan aparte.
+  const nube = /Google Cloud Platform/i.test(asunto);
+  const base = { id: m.id, proveedor: nube ? 'google-cloud' : 'google-workspace', fecha, correo_url, asunto,
+    cuenta: nube ? ((cuerpo.match(/ID de cliente de Google Cloud Platform:\s*([0-9A-F-]{20})/i) || asunto.match(/([0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6})/) || [])[1] || '') : cuenta };
   if (/rechaz|declin/i.test(asunto)) {
     const t = cuerpo.match(/(Visa|Mastercard|American Express|Amex|Discover)[^\d]{0,20}(\d{4})/i);
-    salida.push({ json: { ...base, tipo: 'rechazo', fila: { id: m.id, proveedor: base.proveedor, cuenta, fecha, tipo: 'rechazo', monto: null, moneda: 'USD',
+    salida.push({ json: { ...base, tipo: 'rechazo', fila: { id: m.id, proveedor: base.proveedor, cuenta: base.cuenta, fecha, tipo: 'rechazo', monto: null, moneda: 'USD',
       detalle: t ? t[1] + ' ••' + t[2] : '', correo_url } } });
   } else if (/recibimos el pago|se recibió el pago|payment received/i.test(asunto + ' ' + cuerpo.slice(0, 300))) {
     const p = cuerpo.match(/pago de\s+(USD|COP|EUR|US\$)\s?([\d.,]+)/i) || cuerpo.match(/(USD|COP|EUR|US\$)\s?([\d.,]+)/);
-    salida.push({ json: { ...base, tipo: 'pago', fila: { id: m.id, proveedor: base.proveedor, cuenta, fecha, tipo: 'pago',
+    salida.push({ json: { ...base, tipo: 'pago', fila: { id: m.id, proveedor: base.proveedor, cuenta: base.cuenta, fecha, tipo: 'pago',
       monto: p ? numero(p[2]) : null, moneda: p ? p[1].replace('US$', 'USD').toUpperCase() : 'USD', detalle: '', correo_url } } });
-  } else if (/factura|invoice/i.test(asunto)) {
+  } else if (!nube && /factura|invoice/i.test(asunto)) {
     const pdf = adjuntos(m.payload)[0];
     const n = (cuerpo.match(/N[úu]mero de factura\s*:?\s*(\d+)/i) || (pdf ? pdf.nombre.match(/(\d+)/) : null) || [])[1] || '';
     if (!n || !pdf) continue; // sin número o sin PDF no hay qué guardar
