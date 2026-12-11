@@ -98,6 +98,8 @@ for (const it of $input.all()) {
   }
   // Cobros de Atlas: el PDF se llama "MongoDB Atlas Invoice - 2026-12-01 - Aplicando.pdf"; esa fecha es la de la factura.
   if (/@mongodb\.com/i.test(cab.from || '')) {
+    // "Invoice Charge Failed" trae la factura de antes del pago; solo sirve la de "Invoice Charge Successful".
+    if (/failed/i.test(asunto)) continue;
     const pdf = adjuntos(m.payload).find((a) => /Invoice - \d{4}-\d{2}-\d{2}/i.test(a.nombre));
     const t = cuerpo || texto(m.payload, 'text/html');
     const org = (t.match(/\/org\/([0-9a-f]{24})/) || [])[1];
