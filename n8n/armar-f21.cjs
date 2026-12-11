@@ -7,6 +7,9 @@
 // pestaña ('claude-misha'…); las compras de créditos de la API a misha@wiptool.com, a Claude Platform ('claude-platform').
 // Y los avisos de cobro de AWS (no-reply@amazonaws.com a info@aplicando.co, que llegan a este buzón): pagos recibidos y cobros
 // fallidos (proveedor_movimiento, 'aws'); con ellos el tablero deduce qué facturas de AWS están pagadas.
+// Y los avisos de cobro de MongoDB Atlas (cloud-manager-support@mongodb.com, "Invoice Charge Successful/Failed"), que traen
+// la factura en PDF: la fila ya la cargó la Lambda tablero-facturas-atlas (por API, sin PDF), así que aquí solo se sube el
+// PDF y se le pega a la factura de Atlas de esa fecha (el correo no trae el id de la factura, solo la fecha en el nombre).
 // Y los avisos de pago de Google Cloud (payments-noreply@google.com, "Google Cloud Platform & APIs: Se recibió el pago / Se
 // rechazó el pago"), como pagos y cobros rechazados de 'google-cloud'.
 // Corre cada día a las 6:30 a. m. (últimos 60 días); el disparador manual carga todo el histórico.
@@ -20,7 +23,8 @@ const SUPABASE = 'https://tlpnkcroqenudzgiqzum.supabase.co';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
 const CONSULTA = '((from:payments-noreply@google.com (subject:"Google Workspace" OR subject:"Google Cloud Platform")) OR (from:mail.anthropic.com subject:receipt) OR '
   + '(from:no-reply@amazonaws.com (subject:"Gracias por el pago" OR subject:"Intento de pago exitoso" OR subject:"pendientes de pago" OR '
-  + 'subject:"riesgo de suspensión" OR subject:"restringido por impago" OR subject:"Payment Failure" OR subject:"Thank you for your payment")))';
+  + 'subject:"riesgo de suspensión" OR subject:"restringido por impago" OR subject:"Payment Failure" OR subject:"Thank you for your payment")) OR '
+  + '(from:cloud-manager-support@mongodb.com subject:"Invoice Charge"))';
 
 // Clasifica cada correo: factura (con su PDF), pago recibido o pago rechazado.
 const clasificar = String.raw`
@@ -92,6 +96,17 @@ for (const it of $input.all()) {
     }
     continue;
   }
+  // Cobros de Atlas: el PDF se llama "MongoDB Atlas Invoice - 2026-12-01 - Aplicando.pdf"; esa fecha es la de la factura.
+  if (/@mongodb\.com/i.test(cab.from || '')) {
+    const pdf = adjuntos(m.payload).find((a) => /Invoice - \d{4}-\d{2}-\d{2}/i.test(a.nombre));
+    const t = cuerpo || texto(m.payload, 'text/html');
+    const org = (t.match(/\/org\/([0-9a-f]{24})/) || [])[1];
+    if (!pdf || !org) continue;
+    const dia = pdf.nombre.match(/(\d{4}-\d{2}-\d{2})/)[1];
+    salida.push({ json: { id: m.id, proveedor: 'mongodb', cuenta: org, fecha: dia, correo_url, asunto, tipo: 'factura',
+      numero: 'factura-' + dia, adjunto: pdf.id, atlas: dia } });
+    continue;
+  }
   // Google Cloud (cuenta de facturación 01FADD-…): solo avisa pagos recibidos y cobros rechazados; los resúmenes mensuales
   // con su PDF no llegan por correo (están en la consola) y se cargan aparte.
   const nube = /Google Cloud Platform/i.test(asunto);
@@ -146,7 +161,7 @@ if (total == null && ultimo) { total = ultimo.v; moneda = ultimo.m || moneda; }
 if (f.monto != null) { total = f.monto; moneda = 'USD'; } // los recibos de Anthropic traen el monto en el correo
 const proveedor = f.proveedor || 'google-workspace';
 const archivo = proveedor + '/' + (f.cuenta || 'sin-cuenta') + '/' + f.numero + '.pdf';
-return { json: { ...f, archivo, fila: { id: proveedor + ':' + f.numero, proveedor, cuenta: f.cuenta, numero: f.numero,
+return { json: { ...f, archivo, ...(f.atlas ? { atlas: { fecha: f.atlas, archivo } } : {}), fila: { id: proveedor + ':' + f.numero, proveedor, cuenta: f.cuenta, numero: f.numero,
   fecha: f.fecha, monto: Number.isFinite(total) ? total : null, moneda: moneda || 'USD', archivo, correo_url: f.correo_url,
   ...(f.estado ? { estado: f.estado } : {}) },
   texto_pdf: t.slice(0, 1500) }, binary: bin };
@@ -196,9 +211,18 @@ const nodos = [
     sendBody: true, contentType: 'binaryData', inputDataFieldName: 'pdf', options: {} }, ...credS }),
   { id: 'd6', name: 'Fila de la factura', type: 'n8n-nodes-base.code', typeVersion: 2, position: [2640, 0],
     parameters: { jsCode: "return { json: { fila: $('Total de la factura').item.json.fila } };", mode: 'runOnceForEachItem' } },
-  http('d7', 'Guardar factura', 2860, 0, { parameters: upsert('proveedor_factura'), ...credS }),
+  { id: 'd8', name: '¿Es de Atlas?', type: 'n8n-nodes-base.if', typeVersion: 2.2, position: [2860, 0],
+    parameters: { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 }, combinator: 'and',
+      conditions: [{ id: 'k2', leftValue: "={{ $('Total de la factura').item.json.proveedor }}", rightValue: 'mongodb', operator: { type: 'string', operation: 'equals' } }] }, options: {} } },
+  // La factura de Atlas de esa fecha ya existe (la carga la Lambda): solo se le pone el PDF. Si aún no existe, no pasa nada
+  // y la corrida del día siguiente lo vuelve a intentar (lee los últimos 60 días).
+  http('d9', 'PDF a la factura de Atlas', 3080, -120, { parameters: {
+    url: "={{ '" + SUPABASE + "/rest/v1/proveedor_factura?proveedor=eq.mongodb&fecha=eq.' + $('Total de la factura').item.json.atlas.fecha }}",
+    method: 'PATCH', ...supa, sendHeaders: true, headerParameters: { parameters: [{ name: 'Prefer', value: 'return=minimal' }] },
+    sendBody: true, specifyBody: 'json', jsonBody: "={{ JSON.stringify({ archivo: $('Total de la factura').item.json.atlas.archivo }) }}", options: {} }, ...credS }),
+  http('d7', 'Guardar factura', 3080, 0, { parameters: upsert('proveedor_factura'), ...credS }),
   http('e1', 'Guardar pago o rechazo', 1540, 220, { parameters: upsert('proveedor_movimiento'), ...credS }),
-  http('f1', 'Marcar carga', 3080, 120, { executeOnce: true, parameters: { url: SUPABASE + '/rest/v1/rpc/registrar_carga', method: 'POST', ...supa,
+  http('f1', 'Marcar carga', 3300, 120, { executeOnce: true, parameters: { url: SUPABASE + '/rest/v1/rpc/registrar_carga', method: 'POST', ...supa,
     sendBody: true, specifyBody: 'json', jsonBody: "={{ JSON.stringify({ p_fuente: 'workspace', p_filas: $('Clasificar').all().length }) }}", options: {} }, ...credS }),
 ];
 
@@ -218,7 +242,9 @@ const connections = {
   ...c('Leer PDF', 'Total de la factura'),
   ...c('Total de la factura', 'Subir PDF a Supabase'),
   ...c('Subir PDF a Supabase', 'Fila de la factura'),
-  ...c('Fila de la factura', 'Guardar factura'),
+  ...c('Fila de la factura', '¿Es de Atlas?'),
+  '¿Es de Atlas?': { main: [[{ node: 'PDF a la factura de Atlas', type: 'main', index: 0 }], [{ node: 'Guardar factura', type: 'main', index: 0 }]] },
+  ...c('PDF a la factura de Atlas', 'Marcar carga'),
   ...c('Guardar factura', 'Marcar carga'),
   ...c('Guardar pago o rechazo', 'Marcar carga'),
 };
