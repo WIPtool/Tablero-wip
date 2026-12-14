@@ -245,13 +245,14 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
 
         {/* Referente: la última venta */}
         {ref.length > 0 && (
-          <Tarjeta titulo="Referente del ciclo de ventas: Auxilia" nota="La última venta cerrada, con las fechas reales del correo y el calendario. Es la base para medir los ciclos nuevos.">
+          <Tarjeta titulo="Referente del ciclo de ventas: Auxilia" nota="La última venta cerrada, con fechas reales. Es la base para comparar los ciclos de las ventas nuevas.">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
               {[['Del primer contacto al cierre', cierreRef?.desde_inicio], ['Del cierre a operar', cierreRef && operaRef ? operaRef.desde_inicio - cierreRef.desde_inicio : null],
                 ['Del primer contacto al primer pago', pagoRef?.desde_inicio], ['Del primer contacto a operar', operaRef?.desde_inicio]].map(([t, v]) => (
                 <div key={t as string} className="flex flex-col gap-0.5 rounded-[10px] border border-reja px-3 py-2">
                   <span className="text-xs text-suave">{t}</span>
-                  <span className="font-display text-xl font-bold tabular-nums">{dias((v ?? null) as N)}</span>
+                  <span className="font-display text-xl font-bold tabular-nums">{dias((v ?? null) as N)}
+                    {v != null && <span className="ml-1.5 font-sans text-[12.5px] font-normal text-suave">≈ {((v as number) / 30.4).toLocaleString('es-CO', { maximumFractionDigits: 1 })} {(v as number) / 30.4 >= 0.95 && (v as number) / 30.4 < 1.05 ? 'mes' : 'meses'}</span>}</span>
                 </div>
               ))}
             </div>
@@ -267,14 +268,21 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
                 );
               })}
             </div>
-            <Tabla orden="orden" ascendente limite={30} filas={ref.map((h) => ({ ...h }))} columnas={[
-              { campo: 'fecha', etiqueta: 'Fecha', tipo: 'fecha' },
-              { campo: 'fase', etiqueta: 'Fase' },
-              { campo: 'hito', etiqueta: 'Hito' },
-              { campo: 'desde_inicio', etiqueta: 'Día', tipo: 'numero', sinTotal: true },
-              { campo: 'desde_anterior', etiqueta: 'Días desde el anterior', tipo: 'numero', sinTotal: true },
-              { campo: 'nota', etiqueta: 'Nota' },
-            ]} />
+            <details className="group rounded-[10px] border border-reja px-3 py-2">
+              <summary className="cursor-pointer select-none text-[13px] font-semibold text-suave hover:text-tinta">
+                Ver los {num(ref.length)} hitos de la venta, paso a paso
+              </summary>
+              <div className="mt-2">
+                <Tabla orden="orden" ascendente limite={30} filas={ref.map((h) => ({ ...h }))} columnas={[
+                  { campo: 'fecha', etiqueta: 'Fecha', tipo: 'fecha' },
+                  { campo: 'fase', etiqueta: 'Fase' },
+                  { campo: 'hito', etiqueta: 'Hito' },
+                  { campo: 'desde_inicio', etiqueta: 'Día', tipo: 'numero', sinTotal: true },
+                  { campo: 'desde_anterior', etiqueta: 'Días desde el anterior', tipo: 'numero', sinTotal: true },
+                  { campo: 'nota', etiqueta: 'Nota' },
+                ]} />
+              </div>
+            </details>
           </Tarjeta>
         )}
 
