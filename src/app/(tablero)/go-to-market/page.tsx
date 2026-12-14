@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Encabezado, Cifras, Rejilla, Tarjeta, Aviso } from '@/componentes/Bloques';
 import { Tabla } from '@/componentes/Tabla';
 import { pedir } from '@/lib/datos';
-import { num, pct, pesos, fechaLarga, mesLargo, mesCorto } from '@/lib/formato';
+import { num, pct, pesos, fechaLarga, fechaCorta, mesLargo, mesCorto } from '@/lib/formato';
 import { leerRango, type ParametrosBusqueda } from '@/lib/rango';
 import { buscarPagina } from '@/lib/paginas';
 
@@ -18,7 +18,12 @@ interface Semana {
   propuestas_meta: N; propuestas_real: N; propuestas_kommo: N;
   cierres_meta: N; cierres_real: N; cierres_kommo: N;
 }
+interface Hito { cliente: string; orden: number; fase: string; hito: string; fecha: string; nota: string | null; desde_inicio: number; desde_anterior: N }
 interface Gtm {
+  arranque: null | { fecha: string; dias: number; traidas: { nombre: string; etapa: string; creado: string }[];
+    previas_abiertas: number; previas_quietas: number; previas_por_etapa: { etapa: string; oportunidades: number }[] };
+  mes_en_curso: { mes: string; cop: number; usd: number; clientes: number };
+  referente: Hito[];
   hoy: string; tasa: number; meta_mensual_usd: number; ultimo_mes: string;
   kpis: Record<string, N>;
   ritmo: { mrr_cop: N; mrr_usd: N; clientes: N; serie: { mes: string; cop: number; usd: number; clientes: number }[] };
@@ -31,7 +36,7 @@ interface Gtm {
   quietas: { nombre: string; etapa: string; origen: string; dias_quieta: number }[];
   perdidas: { motivo: string; oportunidades: number }[];
   informe: {
-    enviados: number; descargas: number; abrieron: number; a_fondo: number; contacto: number; en_kommo: number; abrieron_periodo: number;
+    listos: number; envio: string | null; enviados: number; descargas: number; abrieron: number; a_fondo: number; contacto: number; en_kommo: number; abrieron_periodo: number;
     por_lista: { lista: string; enviados: number; abrieron: number; a_fondo: number; contacto: number; tasa: N }[];
     calientes: { empresa: string; lista: string; capitulos: number; aperturas: number; contacto: boolean; ultima: string }[];
   };
@@ -57,6 +62,18 @@ function MetaReal({ meta, real, kommo }: { meta: N | undefined; real: N | undefi
   );
 }
 
+// Fases de una venta de referencia: cada fase dura desde su primer hito hasta el primer hito de la siguiente.
+function fasesDe(hitos: Hito[]) {
+  const fases: { fase: string; desde: string; hasta: string; dias: number }[] = [];
+  for (const h of hitos) {
+    const ult = fases.at(-1);
+    if (!ult || ult.fase !== h.fase) { if (ult) { ult.hasta = h.fecha; ult.dias = h.desde_inicio - (hitos.find((x) => x.fecha === ult.desde)?.desde_inicio ?? 0); } fases.push({ fase: h.fase, desde: h.fecha, hasta: h.fecha, dias: 0 }); }
+  }
+  const ult = fases.at(-1), fin = hitos.at(-1);
+  if (ult && fin) { ult.hasta = fin.fecha; ult.dias = fin.desde_inicio - (hitos.find((x) => x.fecha === ult.desde)?.desde_inicio ?? 0); }
+  return fases;
+}
+
 const th = 'border-b border-linea px-2 py-1.5 text-left text-xs font-medium text-suave';
 const td = 'border-b border-reja px-2 py-2 align-top text-[13px]';
 
@@ -80,6 +97,12 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
     { etiqueta: 'Cliente', n: e.cliente },
   ];
   const sinOrigen = d.canales.find((c) => c.origen === 'Sin origen');
+  const ref = d.referente.filter((h) => h.cliente === 'Auxilia');
+  const fases = fasesDe(ref);
+  const hitoDe = (t: string) => ref.find((h) => h.hito.toLowerCase().includes(t));
+  const cierreRef = hitoDe('cierre'), pagoRef = hitoDe('pago recibido'), operaRef = hitoDe('inicio de operación');
+  const ar = d.arranque, mc = d.mes_en_curso;
+  const antesDelArranque = ar != null && rango.desde < ar.fecha;
   const semanaActual = d.semanas.filter((s) => s.lunes <= d.hoy).at(-1);
   const a = d.acumulado;
 
@@ -90,6 +113,7 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
         { etiqueta: `Ingreso recurrente de ${mesLargo(d.ultimo_mes)}`, valor: r.mrr_usd, formato: usd, principal: true,
           nota: `${pesos(r.mrr_cop)} · ${num(r.clientes)} clientes` },
         { etiqueta: 'Avance hacia US$1M al año', valor: avance, formato: pct, nota: `Meta: ${usd(metaMes)} al mes en diciembre de 2027` },
+        { etiqueta: `Facturado en ${mesLargo(mc.mes)} hasta hoy`, valor: mc.usd, formato: usd, nota: `${pesos(mc.cop)} · ${num(mc.clientes)} clientes · mes en curso` },
         { etiqueta: 'Oportunidades nuevas', valor: k.nuevas, anterior: k.nuevas_ant },
         { etiqueta: 'Reuniones hechas', valor: k.reuniones, anterior: k.reuniones_ant },
         { etiqueta: 'Propuestas enviadas', valor: k.propuestas, anterior: k.propuestas_ant },
@@ -97,6 +121,33 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
       ]} />
 
       <Rejilla>
+        {/* 0. Arranque desde cero */}
+        {ar && (
+          <Tarjeta titulo={ar.dias < 0 ? 'Arranque desde cero: empieza mañana' : `Arranque desde cero: día ${num(ar.dias + 1)}`}
+            nota={`Desde el ${fechaLarga(ar.fecha)} todo se mide desde cero.`}>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-suave">Oportunidades que siguen vivas de antes</span>
+                {ar.traidas.length ? ar.traidas.map((t) => (
+                  <span key={t.nombre} className="text-[13px]"><b className="font-semibold">{t.nombre}</b> <span className="text-suave">· {t.etapa} · creada el {fechaCorta(t.creado)}</span></span>
+                )) : <span className="text-[13px] text-suave">Ninguna</span>}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-suave">Quedaron antes del arranque (no cuentan aquí)</span>
+                <span className="font-display text-xl font-bold tabular-nums">{num(ar.previas_abiertas)} <span className="text-[13px] font-normal text-suave">abiertas en Kommo, {num(ar.previas_quietas)} quietas más de 14 días</span></span>
+                <span className="text-[12.5px] text-suave">{ar.previas_por_etapa.map((p) => `${p.etapa} ${num(p.oportunidades)}`).join(' · ')}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-suave">Correo del informe Panorama</span>
+                {d.informe.enviados > 0
+                  ? <span className="text-[13px]"><b className="font-semibold">Enviado</b>{d.informe.envio && <> el {fechaCorta(d.informe.envio)}</>} a {num(d.informe.enviados)} contactos</span>
+                  : <span className="text-[13px]"><b className="font-semibold">Aún no sale.</b> <span className="text-suave">{num(d.informe.listos)} contactos listos en Brevo.</span></span>}
+              </div>
+            </div>
+            {antesDelArranque && <span className="text-[12.5px] text-suave">El periodo elegido empieza antes del arranque: embudo, canales, velocidad y oportunidades solo cuentan lo creado desde el {fechaLarga(ar.fecha)} y lo que sigue vivo de antes.</span>}
+          </Tarjeta>
+        )}
+
         {/* 1. Ritmo */}
         <Tarjeta titulo="1 · Ritmo hacia US$1M" col={7} nota={`Ingreso recurrente por mes, en dólares a ${pesos(d.tasa)}. Sale de Siigo.`}>
           <div className="flex flex-col gap-1.5">
@@ -183,7 +234,7 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
         <Tarjeta titulo="Velocidad" col={5} nota="Días promedio entre etapas, de lo que avanzó en el periodo.">
           <dl className="flex flex-col">
             {[['De oportunidad a reunión hecha', d.velocidad.a_reunion], ['De reunión a propuesta', d.velocidad.a_propuesta],
-              ['De propuesta a cierre', d.velocidad.a_cierre], ['Ciclo completo', d.velocidad.ciclo]].map(([t, v]) => (
+              ['De propuesta a cierre', d.velocidad.a_cierre], ['Ciclo completo', d.velocidad.ciclo], ['Referente Auxilia (contacto a cierre)', cierreRef?.desde_inicio ?? null]].map(([t, v]) => (
               <div key={t as string} className="flex items-baseline justify-between gap-4 border-b border-reja py-2.5 last:border-0">
                 <dt className="text-[13px] text-suave">{t}</dt>
                 <dd className="whitespace-nowrap font-display text-lg font-bold tabular-nums">{dias(v as N)}</dd>
@@ -191,6 +242,41 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
             ))}
           </dl>
         </Tarjeta>
+
+        {/* Referente: la última venta */}
+        {ref.length > 0 && (
+          <Tarjeta titulo="Referente del ciclo de ventas: Auxilia" nota="La última venta cerrada, con las fechas reales del correo y el calendario. Es la base para medir los ciclos nuevos.">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+              {[['Del primer contacto al cierre', cierreRef?.desde_inicio], ['Del cierre a operar', cierreRef && operaRef ? operaRef.desde_inicio - cierreRef.desde_inicio : null],
+                ['Del primer contacto al primer pago', pagoRef?.desde_inicio], ['Del primer contacto a operar', operaRef?.desde_inicio]].map(([t, v]) => (
+                <div key={t as string} className="flex flex-col gap-0.5 rounded-[10px] border border-reja px-3 py-2">
+                  <span className="text-xs text-suave">{t}</span>
+                  <span className="font-display text-xl font-bold tabular-nums">{dias((v ?? null) as N)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {fases.map((f) => {
+                const total = ref.at(-1)?.desde_inicio || 1;
+                return (
+                  <div key={f.fase} className="grid grid-cols-[120px_1fr_150px] items-center gap-3 text-[13px]">
+                    <span>{f.fase}</span>
+                    <span className="h-4 rounded-sm bg-reja"><i className="block h-4 rounded-sm bg-[var(--serie-1)]" style={{ width: `${Math.max(2, (f.dias / total) * 100)}%` }} /></span>
+                    <span className="text-right tabular-nums"><b className="font-semibold">{dias(f.dias)}</b> <span className="text-suave">{fechaCorta(f.desde)} a {fechaCorta(f.hasta)}</span></span>
+                  </div>
+                );
+              })}
+            </div>
+            <Tabla orden="orden" ascendente limite={30} filas={ref.map((h) => ({ ...h }))} columnas={[
+              { campo: 'fecha', etiqueta: 'Fecha', tipo: 'fecha' },
+              { campo: 'fase', etiqueta: 'Fase' },
+              { campo: 'hito', etiqueta: 'Hito' },
+              { campo: 'desde_inicio', etiqueta: 'Día', tipo: 'numero', sinTotal: true },
+              { campo: 'desde_anterior', etiqueta: 'Días desde el anterior', tipo: 'numero', sinTotal: true },
+              { campo: 'nota', etiqueta: 'Nota' },
+            ]} />
+          </Tarjeta>
+        )}
 
         {/* 4. Canales */}
         <Tarjeta titulo="4 · Qué canal trae reuniones y cuál cierra" nota="Oportunidades creadas en el periodo, por el campo Origen de Kommo.">
@@ -236,6 +322,7 @@ export default async function PaginaGoToMarket({ searchParams }: { searchParams:
 
         {/* 6. Informe */}
         <Tarjeta titulo="6 · Informe Panorama como puerta de entrada" nota={`${num(inf.abrieron_periodo)} lo abrieron por primera vez en el periodo.`}>
+          {inf.enviados === 0 && <Aviso>El correo del informe aún no sale: hay {num(inf.listos)} contactos listos en Brevo. Cuando salga, estas cifras se llenan solas.</Aviso>}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3">
             {[['Enviados por correo', inf.enviados], ['Descargas en el sitio', inf.descargas], ['Lo abrieron', inf.abrieron],
               ['Leyeron a fondo', inf.a_fondo], ['Pidieron contacto', inf.contacto], ['En Kommo', inf.en_kommo]].map(([t, v]) => (

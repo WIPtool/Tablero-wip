@@ -460,6 +460,21 @@ demo.tablero_gtm = () => {
     oportunidades_meta: 4, oportunidades_real: i < 2 ? 3 : null, oportunidades_kommo: i < 2 ? 6 : 0, propuestas_meta: 2.4, propuestas_real: i < 2 ? 2 : null,
     propuestas_kommo: i < 2 ? 1 : 0, cierres_meta: 0.3, cierres_real: i < 2 ? 0 : null, cierres_kommo: 0 })).filter((s) => s.semana >= 0);
   return {
+    arranque: { fecha: '2026-12-14', dias: -1, traidas: [{ nombre: 'Aseguradora Ejemplo', etapa: 'Reunión hecha', creado: '2026-12-09' }],
+      previas_abiertas: 44, previas_quietas: 38, previas_por_etapa: [{ etapa: 'Propuesta enviada', oportunidades: 3 }, { etapa: 'Seguimiento', oportunidades: 12 }, { etapa: 'En conversación', oportunidades: 29 }] },
+    mes_en_curso: { mes: '2026-12-01', cop: 5690833, usd: 1623, clientes: 6 },
+    referente: [
+      { cliente: 'Auxilia', orden: 1, fase: 'Descubrimiento', hito: 'Primer contacto por LinkedIn', fecha: '2026-07-13', nota: null, desde_inicio: 0, desde_anterior: null },
+      { cliente: 'Auxilia', orden: 2, fase: 'Descubrimiento', hito: 'Reunión de acercamiento', fecha: '2026-07-14', nota: null, desde_inicio: 1, desde_anterior: 1 },
+      { cliente: 'Auxilia', orden: 3, fase: 'Descubrimiento', hito: 'Demo', fecha: '2026-07-17', nota: null, desde_inicio: 4, desde_anterior: 3 },
+      { cliente: 'Auxilia', orden: 4, fase: 'Propuesta', hito: 'Reunión de alcance', fecha: '2026-08-26', nota: null, desde_inicio: 44, desde_anterior: 40 },
+      { cliente: 'Auxilia', orden: 5, fase: 'Propuesta', hito: 'Propuesta publicada', fecha: '2026-08-30', nota: null, desde_inicio: 48, desde_anterior: 4 },
+      { cliente: 'Auxilia', orden: 6, fase: 'Negociación', hito: 'Acuerdo de confidencialidad', fecha: '2026-09-25', nota: null, desde_inicio: 74, desde_anterior: 26 },
+      { cliente: 'Auxilia', orden: 7, fase: 'Negociación', hito: 'Contrato enviado', fecha: '2026-10-07', nota: null, desde_inicio: 86, desde_anterior: 12 },
+      { cliente: 'Auxilia', orden: 8, fase: 'Negociación', hito: 'Términos aceptados: cierre', fecha: '2026-10-28', nota: null, desde_inicio: 107, desde_anterior: 21 },
+      { cliente: 'Auxilia', orden: 9, fase: 'Implementación', hito: 'Cronograma acordado', fecha: '2026-10-30', nota: null, desde_inicio: 109, desde_anterior: 2 },
+      { cliente: 'Auxilia', orden: 10, fase: 'Implementación', hito: 'Pago recibido', fecha: '2026-11-24', nota: null, desde_inicio: 134, desde_anterior: 25 },
+      { cliente: 'Auxilia', orden: 11, fase: 'Implementación', hito: 'Inicio de operación', fecha: '2026-11-25', nota: null, desde_inicio: 135, desde_anterior: 1 }],
     hoy: '2026-12-13', tasa: 3507, meta_mensual_usd: 83333, ultimo_mes: '2026-11-01',
     kpis: { nuevas: 84, nuevas_ant: 75, reuniones: 19, reuniones_ant: 12, propuestas: 12, propuestas_ant: 6, clientes: 5, clientes_ant: 2, abiertas: 45, valor_abierto: 795000, quietas: 9 },
     ritmo: { mrr_cop: 34025648, mrr_usd: 9702, clientes: 21, serie: meses.map((m, i) => ({ mes: m + '-01', cop: cop[i] * 1e6, usd: Math.round((cop[i] * 1e6) / 3507), clientes: 18 + (i % 4) })) },
@@ -479,7 +494,7 @@ demo.tablero_gtm = () => {
     quietas: [{ nombre: 'Asistencia ejemplo', etapa: 'Reunión hecha', origen: 'Informe Panorama', dias_quieta: 18 }, { nombre: 'Grúas ejemplo', etapa: 'Seguimiento', origen: 'LinkedIn', dias_quieta: 22 }],
     perdidas: [{ motivo: 'Sin respuesta', oportunidades: 31 }, { motivo: 'No asistió a la reunión', oportunidades: 7 }, { motivo: 'Precio', oportunidades: 3 }],
     informe: {
-      enviados: 542, descargas: 12, abrieron: 61, a_fondo: 14, contacto: 5, en_kommo: 9, abrieron_periodo: 61,
+      listos: 542, envio: '2026-12-15', enviados: 542, descargas: 12, abrieron: 61, a_fondo: 14, contacto: 5, en_kommo: 9, abrieron_periodo: 61,
       por_lista: [{ lista: '20 proveedores', enviados: 442, abrieron: 38, a_fondo: 6, contacto: 2, tasa: 0.086 }, { lista: '23 corporativos', enviados: 100, abrieron: 17, a_fondo: 7, contacto: 3, tasa: 0.17 }, { lista: 'formulario', enviados: 12, abrieron: 6, a_fondo: 1, contacto: 0, tasa: 0.5 }],
       calientes: [{ empresa: 'Aseguradora ejemplo', lista: '23 corporativos', capitulos: 11, aperturas: 3, contacto: true, ultima: '2026-12-12' }, { empresa: 'Grúas ejemplo', lista: '20 proveedores', capitulos: 7, aperturas: 1, contacto: false, ultima: '2026-12-11' }],
     },
