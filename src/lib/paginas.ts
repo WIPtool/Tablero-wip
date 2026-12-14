@@ -12,6 +12,7 @@ export const SECCIONES: { id: Seccion; titulo: string; inicio: string }[] = [
 
 export const PAGINAS: Pagina[] = [
   { id: 'general', titulo: 'WIP General', menu: 'Indicadores', sub: 'Servicios registrados, crecimiento, clientes, retención, embudo y unidad económica de WIP', seccion: 'general' },
+  { id: 'go-to-market', titulo: 'Go to market', sub: 'Del primer contacto al cliente que crece: ritmo hacia US$1M, meta de la semana, embudo, canales, informe y expansión', seccion: 'general' },
   { id: 'resumen', titulo: 'Resumen', sub: 'Visitas al sitio, conversiones y de dónde llegan' },
   { id: 'sitio', titulo: 'Sitio web', sub: 'Qué hace la gente en wiptool.com' },
   { id: 'seo', titulo: 'SEO sitio web', sub: 'Cómo nos encuentran en Google: wiptool.com' },

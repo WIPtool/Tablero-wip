@@ -449,3 +449,41 @@ function gastos() {
     ultima_factura_periodo: '', penultima_factura_monto: 67.2 }, facturas, movimientos };
 }
 demo.tablero_gastos = gastos;
+
+// Go to market (053): cifras inventadas con la forma real de tablero_gtm.
+demo.tablero_gtm = () => {
+  const meses = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  const cop = [22.3, 21.8, 21.0, 20.2, 20.4, 24.3, 20.1, 21.7, 27.6, 23.7, 27.2, 34.0];
+  const lunes = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'];
+  const semanas = lunes.map((l, i) => ({ lunes: l, semana: i === 1 ? 0 : i > 4 ? 1 : -1, nota: i === 1 ? 'Arranque: lo que debería estar en curso antes de enero.' : null,
+    contactos_meta: 66.7, contactos_real: i < 2 ? 40 + i * 12 : null, reuniones_meta: 8, reuniones_real: i < 2 ? 5 + i : null, reuniones_kommo: i < 2 ? 4 : 0,
+    oportunidades_meta: 4, oportunidades_real: i < 2 ? 3 : null, oportunidades_kommo: i < 2 ? 6 : 0, propuestas_meta: 2.4, propuestas_real: i < 2 ? 2 : null,
+    propuestas_kommo: i < 2 ? 1 : 0, cierres_meta: 0.3, cierres_real: i < 2 ? 0 : null, cierres_kommo: 0 })).filter((s) => s.semana >= 0);
+  return {
+    hoy: '2026-12-13', tasa: 3507, meta_mensual_usd: 83333, ultimo_mes: '2026-11-01',
+    kpis: { nuevas: 84, nuevas_ant: 75, reuniones: 19, reuniones_ant: 12, propuestas: 12, propuestas_ant: 6, clientes: 5, clientes_ant: 2, abiertas: 45, valor_abierto: 795000, quietas: 9 },
+    ritmo: { mrr_cop: 34025648, mrr_usd: 9702, clientes: 21, serie: meses.map((m, i) => ({ mes: m + '-01', cop: cop[i] * 1e6, usd: Math.round((cop[i] * 1e6) / 3507), clientes: 18 + (i % 4) })) },
+    semanas, acumulado: { desde: null, hasta: null },
+    embudo: { creadas: 84, agendada: 27, hecha: 14, propuesta: 8, cliente: 4, perdidas: 41, abiertas: 39 },
+    canales: [
+      { origen: 'Referido', nuevas: 6, reuniones: 5, propuestas: 3, clientes: 2, a_reunion: 0.833, a_cliente: 0.333, abiertas: 2, valor_ganado: 4200000 },
+      { origen: 'Informe Panorama', nuevas: 14, reuniones: 4, propuestas: 2, clientes: 1, a_reunion: 0.286, a_cliente: 0.071, abiertas: 6, valor_ganado: 1800000 },
+      { origen: 'LinkedIn', nuevas: 18, reuniones: 3, propuestas: 1, clientes: 0, a_reunion: 0.167, a_cliente: 0, abiertas: 9, valor_ganado: 0 },
+      { origen: 'Sin origen', nuevas: 46, reuniones: 2, propuestas: 2, clientes: 1, a_reunion: 0.043, a_cliente: 0.022, abiertas: 22, valor_ganado: 396000 },
+    ],
+    velocidad: { a_reunion: 16.4, a_propuesta: 1.1, a_cierre: 24.9, ciclo: 51.4 },
+    activas: [
+      { nombre: 'Aseguradora ejemplo', etapa: 'Propuesta enviada', origen: 'Referido', valor: 6000000, creado: '2026-10-08', actualizado: '2026-12-09', dias_quieta: 4 },
+      { nombre: 'Asistencia ejemplo', etapa: 'Reunión hecha', origen: 'Informe Panorama', valor: 0, creado: '2026-11-20', actualizado: '2026-11-25', dias_quieta: 18 },
+    ],
+    quietas: [{ nombre: 'Asistencia ejemplo', etapa: 'Reunión hecha', origen: 'Informe Panorama', dias_quieta: 18 }, { nombre: 'Grúas ejemplo', etapa: 'Seguimiento', origen: 'LinkedIn', dias_quieta: 22 }],
+    perdidas: [{ motivo: 'Sin respuesta', oportunidades: 31 }, { motivo: 'No asistió a la reunión', oportunidades: 7 }, { motivo: 'Precio', oportunidades: 3 }],
+    informe: {
+      enviados: 542, descargas: 12, abrieron: 61, a_fondo: 14, contacto: 5, en_kommo: 9, abrieron_periodo: 61,
+      por_lista: [{ lista: '20 proveedores', enviados: 442, abrieron: 38, a_fondo: 6, contacto: 2, tasa: 0.086 }, { lista: '23 corporativos', enviados: 100, abrieron: 17, a_fondo: 7, contacto: 3, tasa: 0.17 }, { lista: 'formulario', enviados: 12, abrieron: 6, a_fondo: 1, contacto: 0, tasa: 0.5 }],
+      calientes: [{ empresa: 'Aseguradora ejemplo', lista: '23 corporativos', capitulos: 11, aperturas: 3, contacto: true, ultima: '2026-12-12' }, { empresa: 'Grúas ejemplo', lista: '20 proveedores', capitulos: 7, aperturas: 1, contacto: false, ultima: '2026-12-11' }],
+    },
+    expansion: { crecen: 6, iguales: 11, bajan: 2, nuevos: 2, salieron: 1, nrr_12m: 1.08,
+      clientes: [{ cliente: 'Cliente A', ahora: 6800000, antes: 5200000, cambio: 0.308 }, { cliente: 'Cliente B', ahora: 4100000, antes: 4000000, cambio: 0.025 }, { cliente: 'Cliente C', ahora: 900000, antes: 1500000, cambio: -0.4 }] },
+  };
+};
